@@ -335,6 +335,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
     // Detect updates offered to this Google Play account/track; do not sideload a Play install.
     implementation(libs.play.app.update)
+    implementation("com.github.HereLiesAz.AzNavRail:aznavrail-updates-compat:e7f970f591f14ec9fa332da2ee2408a1d2fbcaa4")
+    implementation("com.github.HereLiesAz.AzNavRail:aznavrail-updates-play-compat:e7f970f591f14ec9fa332da2ee2408a1d2fbcaa4")
 
     // Compose
         implementation(libs.androidx.compose.ui)
