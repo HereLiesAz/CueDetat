@@ -5,15 +5,16 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.util.Log
-import com.google.android.play.core.appupdate.AppUpdateManagerFactory
-import com.google.android.play.core.install.model.UpdateAvailability
+import com.hereliesaz.aznavrail.updates.AzUpdateChecker
+import com.hereliesaz.aznavrail.updates.AzUpdateChannel
+import com.hereliesaz.aznavrail.updates.AzUpdateResult
+import com.hereliesaz.aznavrail.updates.play.AzPlayUpdates
 import com.hereliesaz.cuedetat.BuildConfig
 import com.hereliesaz.cuedetat.data.GithubRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,51 +39,24 @@ class GithubAppUpdater @Inject constructor(
 
     override val isSupported: Boolean = true
 
-    override suspend fun checkForUpdate(): UpdateInfo? = when (installationSource()) {
-        UpdateSource.GOOGLE_PLAY -> checkGooglePlay()
-        UpdateSource.GITHUB -> checkGithub()
-    }
-
-    /** Play's update status is account/track-specific; GitHub tags must not be used here. */
-    private suspend fun checkGooglePlay(): UpdateInfo? {
-        val update = try {
-            AppUpdateManagerFactory.create(context).appUpdateInfo.await()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Google Play update check failed", e)
-            return null
+    override suspend fun checkForUpdate(): UpdateInfo? = suspendCancellableCoroutine { continuation ->
+        AzUpdateChecker.query(
+            context, "HereLiesAz/CueDetat", playSource = AzPlayUpdates,
+            allowDebug = BuildConfig.DEBUG, includePrereleases = BuildConfig.DEBUG,
+        ) { result ->
+            if (!continuation.isActive) return@query
+            val info = if (result is AzUpdateResult.Available) when (result.channel) {
+                AzUpdateChannel.PLAY -> result.offer.version.substringAfterLast(' ').toIntOrNull()
+                    ?.takeIf { it > BuildConfig.VERSION_CODE }
+                    ?.let { UpdateInfo(it.toString(), null, null, UpdateSource.GOOGLE_PLAY) }
+                AzUpdateChannel.GITHUB -> UpdateInfo(
+                    result.offer.version, result.asset?.downloadUrl?.takeIf(::isGithubUrl),
+                    result.url.takeIf(::isGithubUrl), UpdateSource.GITHUB,
+                )
+                AzUpdateChannel.OTHER -> null
+            } else null
+            continuation.resume(info)
         }
-        if (update.updateAvailability() != UpdateAvailability.UPDATE_AVAILABLE ||
-            update.availableVersionCode() <= BuildConfig.VERSION_CODE
-        ) return null
-
-        return UpdateInfo(
-            versionName = update.availableVersionCode().toString(),
-            apkUrl = null,
-            releaseUrl = null,
-            source = UpdateSource.GOOGLE_PLAY,
-        )
-    }
-
-    /**
-     * Non-Play installs check only the public GitHub Releases endpoint. A release without a
-     * tag is ignored; URLs from the response are kept only when they are https on a GitHub
-     * host ([isGithubUrl]), since they are later opened with ACTION_VIEW.
-     */
-    private suspend fun checkGithub(): UpdateInfo? {
-        val release = githubRepository.getLatestRelease() ?: return null
-        val tag = release.tag_name?.takeIf { it.isNotBlank() } ?: return null
-        if (!isNewerVersion(tag, BuildConfig.VERSION_NAME)) return null
-        val apk = release.assets.orEmpty().firstOrNull {
-            it.name?.endsWith(".apk", ignoreCase = true) == true
-        }
-        return UpdateInfo(
-            versionName = tag.removePrefix("v").removePrefix("V"),
-            apkUrl = apk?.browser_download_url?.takeIf(::isGithubUrl),
-            releaseUrl = release.html_url?.takeIf(::isGithubUrl),
-            source = UpdateSource.GITHUB,
-        )
     }
 
     /** Source-checked route: never offer a GitHub APK to a Play-installed copy. */
@@ -133,18 +107,11 @@ class GithubAppUpdater @Inject constructor(
             uri.host?.lowercase() in GITHUB_HOSTS
     }
 
-    private fun installationSource(): UpdateSource = updateSourceForInstaller(
-        runCatching {
-            val pm = context.packageManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                pm.getInstallSourceInfo(context.packageName).installingPackageName
-            } else {
-                @Suppress("DEPRECATION")
-                pm.getInstallerPackageName(context.packageName)
-            }
-        }.onFailure { Log.w(TAG, "Installer lookup failed; treating as a sideload", it) }
-            .getOrNull()
-    )
+    private fun installationSource(): UpdateSource? = when (AzUpdateChecker.channel(context)) {
+        AzUpdateChannel.PLAY -> UpdateSource.GOOGLE_PLAY
+        AzUpdateChannel.GITHUB -> UpdateSource.GITHUB
+        AzUpdateChannel.OTHER -> null
+    }
 
     private companion object {
         const val TAG = "GithubAppUpdater"
