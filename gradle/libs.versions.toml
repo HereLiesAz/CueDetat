@@ -74,7 +74,7 @@ espresso = "3.7.0"
 # ── Transitive pins (CVE remediation) ────────────────────────────────────────
 bouncycastle = "1.86"
 guava = "33.7.1-android"
-netty = "4.2.18.Final"
+netty = "4.2.22.Final"
 
 [libraries]
 
