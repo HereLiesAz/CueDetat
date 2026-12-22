@@ -1,0 +1,24 @@
+{
+  "repository": "HereLiesAz/CueDetat",
+  "repository_id": "988574413",
+  "workflow_path": ".github/workflows/play_publish.yml",
+  "execution_repository": "HereLiesAz/workflows",
+  "run_id": "51114848458",
+  "attempt": "1",
+  "created_at": "2026-12-22T16:51:01Z",
+  "conclusion": "success",
+  "target_sha": "6cbea4621b8fd7acce0327405e534306c8b13d1c",
+  "target_ref": "main",
+  "event": "workflow_dispatch",
+  "archive": {
+    "status": "complete",
+    "bytes": 173342,
+    "parts": [
+      {
+        "name": "logs.zip",
+        "bytes": 173342,
+        "sha": "7b5d24fc88f6bd78aea36a12d000c3bd2d2a3eb0"
+      }
+    ]
+  }
+}
