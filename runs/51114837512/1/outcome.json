@@ -1,0 +1,24 @@
+{
+  "repository": "HereLiesAz/CueDetat",
+  "repository_id": "988574413",
+  "workflow_path": ".github/workflows/capture-relay-deploy.yml",
+  "execution_repository": "HereLiesAz/workflows",
+  "run_id": "51114837512",
+  "attempt": "1",
+  "created_at": "2026-12-22T16:50:58Z",
+  "conclusion": "success",
+  "target_sha": "6cbea4621b8fd7acce0327405e534306c8b13d1c",
+  "target_ref": "main",
+  "event": "workflow_dispatch",
+  "archive": {
+    "status": "complete",
+    "bytes": 65978,
+    "parts": [
+      {
+        "name": "logs.zip",
+        "bytes": 65978,
+        "sha": "f1461e37d2fbe1c0c93d95541566b83a1bf3e09c"
+      }
+    ]
+  }
+}
